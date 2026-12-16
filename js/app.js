@@ -211,7 +211,15 @@ function overview(){const r=range();return `<div class="section-heading"><h2>搜
  <div class="foot-note">品牌词与品类词口径不同，不能相加。</div>`;}
 function metricRibbon(site,type,group='all'){
  const r=range(),key=site+(type==='brand'?'b':'c'),v=stats(r.start,r.end,site,type,group),sel=state.metrics[key]||[];
- return `<div class="metric-ribbon" role="group" aria-label="选择显示的搜索指标">${KEYS.map(k=>{const checked=sel.includes(k);return `<button type="button" class="metric-btn ${checked?'checked':''}" style="--sel:${COLORS[k]}" data-metric="${key}|${k}" aria-pressed="${checked}" title="${checked?'取消':'添加'}${LABEL[k]}趋势曲线"><span class="metric-top">${LABEL[k]}<span class="metric-check">${checked?'✓':''}</span></span><span class="metric-number">${v?format(v[k],k):'—'}</span><span class="metric-sub">${state.compare&&v?deltaHtml(site,type,k,group):v?'':'尚未覆盖日期'}</span></button>`;}).join('')}</div>`;
+ function period(label, dates, values, k) {
+  return `<span class="metric-period"><span class="metric-number">${values?format(values[k],k):'—'}</span>
+   <span class="period-date">${label} · ${fdate(dates.start)} – ${fdate(dates.end)}</span></span>`;
+ }
+ const p=state.compare?prevRange():null;
+ const map=type==='brand'?brandDayMap[site]:categoryDayMap[site];
+ const prior=p && observedDays(map,p.start,p.end)===expectedDays(p.start,p.end)
+  ?stats(p.start,p.end,site,type,group):null;
+ return `<div class="metric-ribbon" role="group" aria-label="选择显示的搜索指标">${KEYS.map(k=>{const checked=sel.includes(k);return `<button type="button" class="metric-btn ${checked?'checked':''}" style="--sel:${COLORS[k]}" data-metric="${key}|${k}" aria-pressed="${checked}" title="${checked?'取消':'添加'}${LABEL[k]}趋势曲线"><span class="metric-top">${LABEL[k]}<span class="metric-check">${checked?'✓':''}</span></span>${p?period("本期",r,v,k)+period("上期",p,prior,k):`<span class="metric-number">${v?format(v[k],k):'—'}</span>`}<span class="metric-sub">${p&&!prior?"上期数据不完整":state.compare&&v?deltaHtml(site,type,k,group):v?'':'尚未覆盖日期'}</span></button>`;}).join('')}</div>`;
 }
 function detail(site){const S=SITES[site],type=state.detailType[site],g=state.groups[site],groups=[['all','全部品类'],...S.groups.map((v,i)=>[String(i),v[1]])];
  // 品类词历史完整性提示
