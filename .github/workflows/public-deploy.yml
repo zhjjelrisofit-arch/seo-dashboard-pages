@@ -28,12 +28,13 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.pages.outputs.base_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Pages
+        id: pages
         uses: actions/configure-pages@v5
 
       - name: Upload artifact
@@ -42,6 +43,53 @@ jobs:
           # 上传整个仓库根目录（含 index.html / css / js / data）
           path: .
 
-      - name: Deploy to GitHub Pages
-        id: deployment
+      - name: Wait before deployment 1
+        run: sleep 15
+      - name: Deploy attempt 1
+        id: deploy1
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+      - name: Wait before deployment 2
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 20
+      - name: Deploy attempt 2
+        id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait before deployment 3
+        if: steps.deploy2.outcome == 'failure'
+        run: sleep 30
+      - name: Deploy attempt 3
+        id: deploy3
+        if: steps.deploy2.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Wait before deployment 4
+        if: steps.deploy3.outcome == 'failure'
+        run: sleep 40
+      - name: Deploy attempt 4
+        id: deploy4
+        if: steps.deploy3.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+
+      - name: Verify all four live datasets
+        run: |
+          set -eu
+          for attempt in {1..12}; do
+            ok=true
+            for name in brand-jf brand-vj category-jf category-vj; do
+              file="data/$name.json"
+              url="https://zhjjelrisofit-arch.github.io/seo-dashboard-pages/$file?check=$GITHUB_RUN_ID-$attempt"
+              if curl -fsS --max-time 15 "$url" -o "$RUNNER_TEMP/$name.json" && cmp -s "$file" "$RUNNER_TEMP/$name.json"; then
+                echo "$name verified $(jq -r .asOf "$file")"
+              else
+                echo "$name pending ($attempt)"
+                ok=false
+              fi
+            done
+            if $ok; then exit 0; fi
+            sleep 15
+          done
+          echo "::error::Live data did not match the published commit"
+          exit 1
